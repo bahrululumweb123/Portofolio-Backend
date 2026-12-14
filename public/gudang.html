@@ -1827,5 +1827,51 @@
     }
   });
   </script>
+  <script>
+(function () {
+  function ekstrakDataDariBaris(tr) {
+    if (!tr) return null;
+    const sel = Array.from(tr.querySelectorAll("td")).map(td => td.innerText.trim());
+    if (sel.length < 8) return null;
+
+    const angka = (val) => Number(String(val || "0").replace(/[^0-9.-]/g, "")) || 0;
+
+    return {
+      kode: sel[0] || "",
+      merek: sel[1] || "",
+      ukuran: sel[2] || "",
+      nama_tipe: sel[3] || "",
+      shade: sel[4] || "",
+      lokasi: sel[5] || "",
+      jmlh_palet: angka(sel[6]),
+      isi_per_palet: angka(sel[7]),
+      dus_eceran: angka(sel[8])
+    };
+  }
+
+  document.addEventListener("click", function (e) {
+    const tombol = e.target.closest("button");
+    if (!tombol || !/simpan data fisik/i.test(tombol.innerText || "")) return;
+
+    const tbody = document.querySelector("table tbody");
+    const barisSebelum = tbody ? Array.from(tbody.querySelectorAll("tr")) : [];
+
+    setTimeout(() => {
+      if (typeof window.kirimHitungFisikKeSheets !== "function") return;
+
+      const barisSesudah = tbody ? Array.from(tbody.querySelectorAll("tr")) : [];
+      const barisBaru = barisSesudah.filter(tr => !barisSebelum.includes(tr));
+      const targetBaris = barisBaru[0] || barisSesudah[barisSesudah.length - 1];
+      const payload = ekstrakDataDariBaris(targetBaris);
+
+      if (!payload || !payload.merek || !payload.kode) return;
+
+      window.kirimHitungFisikKeSheets(payload)
+        .then((res) => console.log("Synced ke Google Sheets:", res))
+        .catch((err) => console.error("Gagal sync ke Google Sheets:", err));
+    }, 150);
+  });
+})();
+</script>
 </body>
 </html>
