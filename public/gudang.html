@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Stok Opname & Inventaris Gudang Keramik/Granit</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar halus untuk tabel lebar di mobile/desktop */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+< class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Notifikasi Toast (Pengganti alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Modal Konfirmasi Kustom (Pengganti confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div class="flex-1">
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi Tindakan</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Batal
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Merek Baru -->
+  <div id="brand-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Tambah Merek Baru</h3>
+        <button type="button" onclick="closeBrandModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="brand-form" onsubmit="handleAddBrand(event)">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nama Merek</label>
+        <input id="new-brand-input" type="text" required placeholder="Contoh: ROMAN, GRANITO, ESSENZA" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        <p class="text-xs text-slate-500 mt-2">Merek baru akan otomatis muncul di filter tab merek dan pilihan form input.</p>
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" onclick="closeBrandModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition">
+            Simpan Merek
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Header Utama -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Stok Opname & Inventaris Gudang</h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Auto-Save Lokal
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500">Keramik & Granit • Otomatis Urut Ukuran Kecil ke Besar • Bebas Error Rumus Excel</p>
+          </div>
+        </div>
+
+        <!-- Aksi Cepat Header -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportToCSV()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export Excel (CSV)
+          </button>
+          <button type="button" onclick="confirmResetData()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Data Contoh
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Merek (Multi-Merek) -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="brand-filter-bar">
+          <!-- Dirender dinamis oleh JS -->
+        </div>
+        <button type="button" onclick="openBrandModal()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Tambah Merek Baru
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+    <!-- Ringkasan Statistik Cepat (KPI Cards) -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <p class="text-xs font-medium text-slate-500">Total Stok Fisik</p>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-total-dus" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs font-medium text-slate-500">Dus</span>
+        </div>
+        <p id="stat-brand-label" class="text-xs text-indigo-600 font-medium mt-1">Semua Merek</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <p class="text-xs font-medium text-slate-500">Total SKU / Item</p>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-total-sku" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs font-medium text-slate-500">Kode</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Urut ukuran kecil → besar</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <p class="text-xs font-medium text-slate-500">Titik Lokasi Terisi</p>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-total-lokasi" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs font-medium text-slate-500">Baris Lokasi</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Termasuk palet campur</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <p class="text-xs font-medium text-slate-500">Status Selisih</p>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-total-selisih" class="text-2xl font-bold text-amber-600">0</span>
+          <span class="text-xs font-medium text-slate-500">Item Selisih</span>
+        </div>
+        <p id="stat-balance-info" class="text-xs text-emerald-600 font-medium mt-1">0 Item Balance</p>
+      </div>
+    </section>
+
+    <!-- Navigasi Tab Utama -->
+    <div class="bg-white rounded-2xl p-1.5 border border-slate-200 shadow-2xs mb-6 flex flex-col sm:flex-row gap-1.5">
+      <button type="button" id="tab-btn-fisik" onclick="switchTab('fisik')" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white shadow-2xs">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span>1. Input Hitung Fisik</span>
+      </button>
+
+      <button type="button" id="tab-btn-rekap" onclick="switchTab('rekap')" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>2. Rekap Balance & Lokasi</span>
+      </button>
+
+      <button type="button" id="tab-btn-keluar" onclick="switchTab('keluar')" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+        </svg>
+        <span>3. Barang Keluar / Nota</span>
+      </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INPUT HITUNG FISIK GUDANG                                      -->
+    <!-- ===================================================================== -->
+    <div id="panel-fisik" class="space-y-6">
+      <!-- Form Input / Edit Hitung Fisik -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 id="form-fisik-title" class="text-base sm:text-lg font-bold text-slate-900">Tambah Catatan Hitung Fisik Gudang</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Untuk palet campur beda tipe/shade di lokasi sama, masukkan sebagai baris terpisah dengan <span class="font-semibold text-slate-700">JMLH_PALET = 0</span> dan isi jumlah dus pada <span class="font-semibold text-slate-700">DUS_ECERAN</span>.
+            </p>
+          </div>
+          <button type="button" id="btn-cancel-edit" onclick="resetFisikForm()" class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition self-start">
+            Batal Edit
+          </button>
+        </div>
+
+        <form id="form-fisik" onsubmit="handleSaveFisik(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <input type="hidden" id="edit-fisik-id" value="" />
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">MEREK *</label>
+            <select id="input-merek" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Diisi oleh JS -->
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">KODE BARANG *</label>
+            <input id="input-kode" type="text" required placeholder="Contoh: IND-60" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">UKURAN *</label>
+            <input id="input-ukuran" list="ukuran-list" type="text" required placeholder="Contoh: 60X60" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="ukuran-list">
+              <option value="30X30"></option>
+              <option value="40X40"></option>
+              <option value="50X50"></option>
+              <option value="60X60"></option>
+              <option value="80X80"></option>
+              <option value="60X120"></option>
+            </datalist>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">NAMA_TIPE *</label>
+            <input id="input-tipe" type="text" required placeholder="Contoh: INDOGRESS 60X60 NERO" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">SHADE / TONALITY *</label>
+            <input id="input-shade" type="text" required placeholder="Contoh: A1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">LOKASI RAK / PALET *</label>
+            <input id="input-lokasi" type="text" required placeholder="Contoh: A-01-D1-T1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">JMLH_PALET</label>
+            <input id="input-palet" type="number" min="0" value="1" oninput="updateLiveTotalPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">ISI_PER_PALET (Dus)</label>
+            <input id="input-isi" type="number" min="0" value="40" oninput="updateLiveTotalPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">DUS_ECERAN (Sisa/Campur)</label>
+            <input id="input-eceran" type="number" min="0" value="0" oninput="updateLiveTotalPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Baris Kalkulasi & Tombol Submit -->
+          <div class="sm:col-span-2 lg:col-span-5 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+            <div class="flex items-center gap-3 bg-indigo-50/70 border border-indigo-100 px-4 py-2.5 rounded-xl">
+              <span class="text-xs font-medium text-indigo-800">Rumus Otomatis: <code class="font-mono bg-white px-1.5 py-0.5 rounded text-indigo-700">(Palet × Isi) + Dus Eceran</code></span>
+              <span class="text-sm font-bold text-indigo-900">= <span id="preview-total-fisik">40</span> Dus</span>
+            </div>
+
+            <button type="submit" id="btn-submit-fisik" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              Simpan Data Fisik
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabel Data Hitung Fisik -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Daftar Hitung Fisik Per Titik Lokasi</h3>
+            <p class="text-xs text-slate-500">Otomatis diurutkan berdasarkan Merek, Ukuran (kecil → besar), Kode Barang, dan Lokasi.</p>
+          </div>
+
+          <!-- Pencarian & Filter Ukuran -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select id="filter-size-fisik" onchange="renderAll()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Ukuran</option>
+            </select>
+
+            <div class="relative">
+              <input id="search-fisik" type="text" oninput="renderFisikTable()" placeholder="Cari kode, tipe, shade, lokasi..." class="w-full sm:w-64 pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3.5 px-4">Kode Barang</th>
+                <th class="py-3.5 px-4">Merek</th>
+                <th class="py-3.5 px-4">Ukuran</th>
+                <th class="py-3.5 px-4">Nama_Tipe</th>
+                <th class="py-3.5 px-4">Shade</th>
+                <th class="py-3.5 px-4">Lokasi</th>
+                <th class="py-3.5 px-4 text-right">Jmlh_Palet</th>
+                <th class="py-3.5 px-4 text-right">Isi/Palet</th>
+                <th class="py-3.5 px-4 text-right">Dus_Eceran</th>
+                <th class="py-3.5 px-4 text-right bg-indigo-50/60 text-indigo-900">Total_Fisik</th>
+                <th class="py-3.5 px-4 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-fisik" class="divide-y divide-slate-100 text-sm">
+              <!-- Dirender oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: REKAP BALANCE & DAFTAR LOKASI                                  -->
+    <!-- ===================================================================== -->
+    <div id="panel-rekap" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">Rekap Balance & Pelacakan Titik Lokasi</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Klik langsung pada kolom <span class="font-semibold text-slate-700">STOK_KOMPUTER</span> untuk menyesuaikan angka sistem. Daftar lokasi & rincian dus per rak digabung otomatis.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select id="filter-status-rekap" onchange="renderRekapTable()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Status</option>
+              <option value="BALANCE">BALANCE Saja</option>
+              <option value="SELISIH">SELISIH Saja</option>
+            </select>
+
+            <div class="relative">
+              <input id="search-rekap" type="text" oninput="renderRekapTable()" placeholder="Cari kode, tipe, atau lokasi..." class="w-full sm:w-64 pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3.5 px-4">Kode Barang</th>
+                <th class="py-3.5 px-4">Merek & Ukuran</th>
+                <th class="py-3.5 px-4">Nama_Tipe (Shade)</th>
+                <th class="py-3.5 px-4 text-right bg-indigo-50/60 text-indigo-900">Stok_Fisik</th>
+                <th class="py-3.5 px-4 text-right">Stok_Komputer</th>
+                <th class="py-3.5 px-4 text-right">Selisih</th>
+                <th class="py-3.5 px-4 text-center">Status</th>
+                <th class="py-3.5 px-4 text-center">Jml_Titik</th>
+                <th class="py-3.5 px-4 min-w-[260px]">Daftar Lokasi & Rincian Dus</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-rekap" class="divide-y divide-slate-100 text-sm">
+              <!-- Dirender oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: BARANG KELUAR / NOTA PENJUALAN                                 -->
+    <!-- ===================================================================== -->
+    <div id="panel-keluar" class="hidden space-y-6">
+      <!-- Form Pencatatan Barang Keluar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+        <div class="pb-4 mb-5 border-b border-slate-100">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Catat Barang Keluar / Nota Penjualan</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Setiap transaksi barang keluar akan langsung mengurangi stok fisik di titik lokasi yang dipilih dan memperbarui Rekap Balance secara otomatis.
+          </p>
+        </div>
+
+        <form id="form-keluar" onsubmit="handleSaveKeluar(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">NO. NOTA / SURAT JALAN *</label>
+            <input id="keluar-nota" type="text" required placeholder="Contoh: SJ-2026-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">TANGGAL KELUAR *</label>
+            <input id="keluar-tanggal" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">PILIH BARANG & LOKASI PENGAMBILAN *</label>
+            <select id="keluar-item-select" required onchange="updateKeluarMaxHint()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Diisi dinamis berdasarkan stok fisik tersedia -->
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">JUMLAH DUS KELUAR *</label>
+            <input id="keluar-qty" type="number" min="1" required placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <p id="keluar-stock-hint" class="text-xs text-slate-500 mt-1">Pilih barang & lokasi terlebih dahulu</p>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">KETERANGAN / TUJUAN CUSTOMER (OPSIONAL)</label>
+            <input id="keluar-ket" type="text" placeholder="Contoh: Pengiriman Proyek / Toko Mitra Jaya" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex items-end">
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              Potong Stok & Simpan Nota
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabel Riwayat Barang Keluar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Riwayat Transaksi Barang Keluar</h3>
+            <p class="text-xs text-slate-500">Membatalkan/menghapus riwayat nota akan mengembalikan jumlah dus ke lokasi semula.</p>
+          </div>
+          <div class="relative">
+            <input id="search-keluar" type="text" oninput="renderKeluarTable()" placeholder="Cari no. nota, kode, lokasi..." class="w-full sm:w-64 pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3.5 px-4">Tanggal</th>
+                <th class="py-3.5 px-4">No. Nota / SJ</th>
+                <th class="py-3.5 px-4">Kode & Nama Tipe</th>
+                <th class="py-3.5 px-4">Lokasi Diambil</th>
+                <th class="py-3.5 px-4 text-right">Dus Keluar</th>
+                <th class="py-3.5 px-4">Keterangan</th>
+                <th class="py-3.5 px-4 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-keluar" class="divide-y divide-slate-100 text-sm">
+              <!-- Dirender oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Sistem Stok Opname Gudang Keramik & Granit • Tersimpan otomatis di penyimpanan lokal browser perangkat ini.</p>
+      <p>Gunakan tombol <span class="font-semibold text-emerald-700">Export Excel (CSV)</span> untuk laporan atau dibuka di PC kantor.</p>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA APLIKASI JAVASCRIPT                                            -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * Kunci penyimpanan LocalStorage agar data tetap tersimpan aman di browser
+     */
+    const STORAGE_KEY = 'gudang_stok_opname_v1';
+
+    /**
+     * State utama aplikasi
+     */
+    let appState = {
+      brands: ['INDOGRESS', 'SANDIMAS'],
+      selectedBrand: 'ALL',
+      activeTab: 'fisik',
+      physicalItems: [],
+      computerStocks: {}, // key: `${kode}__${shade}` -> angka stok komputer
+      outgoingHistory: []
+    };
+
+    /**
+     * Data contoh awal sesuai kebutuhan operasional gudang INDOGRESS & SANDIMAS
+     * Mencakup ukuran kecil ke besar (30X30 -> 60X60) serta contoh palet campur
+     */
+    function getDefaultSampleData() {
+      return {
+        brands: ['INDOGRESS', 'SANDIMAS'],
+        selectedBrand: 'ALL',
+        activeTab: 'fisik',
+        physicalItems: [
+          {
+            id: 'item-1',
+            merek: 'INDOGRESS',
+            kode: 'IND-30',
+            ukuran: '30X30',
+            tipe: 'INDOGRESS 30X30 CREMA',
+            shade: 'B2',
+            lokasi: 'A-02-D1-T1',
+            palet: 2,
+            isiPerPalet: 40,
+            dusEceran: 5
+          },
+          {
+            id: 'item-2',
+            merek: 'INDOGRESS',
+            kode: 'IND-60',
+            ukuran: '60X60',
+            tipe: 'INDOGRESS 60X60 NERO',
+            shade: 'A1',
+            lokasi: 'A-01-D1-T1',
+            palet: 1,
+            isiPerPalet: 40,
+            dusEceran: 2
+          },
+          {
+            id: 'item-3',
+            merek: 'INDOGRESS',
+            kode: 'IND-60',
+            ukuran: '60X60',
+            tipe: 'INDOGRESS 60X60 NERO',
+            shade: 'A1',
+            lokasi: 'B-01-D2-T1',
+            palet: 1,
+            isiPerPalet: 40,
+            dusEceran: 8
+          },
+          // Contoh palet campur beda tipe di lokasi sama (C-01-D1-T1)
+          {
+            id: 'item-4',
+            merek: 'INDOGRESS',
+            kode: 'IND-60B',
+            ukuran: '60X60',
+            tipe: 'INDOGRESS 60X60 BIANCO',
+            shade: 'A1',
+            lokasi: 'C-01-D1-T1',
+            palet: 0,
+            isiPerPalet: 40,
+            dusEceran: 25
+          },
+          {
+            id: 'item-5',
+            merek: 'SANDIMAS',
+            kode: 'SDM-40',
+            ukuran: '40X40',
+            tipe: 'SANDIMAS 40X40 RUSTIC GREY',
+            shade: 'S1',
+            lokasi: 'D-01-D1-T2',
+            palet: 1,
+            isiPerPalet: 40,
+            dusEceran: 0
+          },
+          {
+            id: 'item-6',
+            merek: 'SANDIMAS',
+            kode: 'SDM-60',
+            ukuran: '60X60',
+            tipe: 'SANDIMAS 60X60 CARRARA',
+            shade: 'S2',
+            lokasi: 'A-01-D3-T3',
+            palet: 1,
+            isiPerPalet: 40,
+            dusEceran: 10
+          }
+        ],
+        computerStocks: {
+          'IND-30__B2': 85,
+          'IND-60__A1': 90,
+          'IND-60B__A1': 25,
+          'SDM-40__S1': 42, // Sengaja dibuat selisih 2 dus untuk simulasi status SELISIH
+          'SDM-60__S2': 50
+        },
+        outgoingHistory: [
+          {
+            id: 'out-1',
+            tanggal: new Date().toISOString().split('T')[0],
+            noNota: 'SJ-2026-001',
+            itemId: 'item-6',
+            merek: 'SANDIMAS',
+            kode: 'SDM-60',
+            tipe: 'SANDIMAS 60X60 CARRARA',
+            shade: 'S2',
+            lokasi: 'A-01-D3-T3',
+            qty: 0,
+            keterangan: 'Saldo awal sistem siap digunakan'
+          }
+        ]
+      };
+    }
+
+    /**
+     * Memuat data dari localStorage atau menggunakan data contoh jika baru pertama kali dibuka
+     */
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = {
+            ...getDefaultSampleData(),
+            ...parsed
+          };
+        } else {
+          appState = getDefaultSampleData();
+          saveState();
+        }
+      } catch (error) {
+        console.error('Gagal memuat data dari localStorage:', error);
+        appState = getDefaultSampleData();
+      }
+    }
+
+    /**
+     * Menyimpan state terbaru ke localStorage
+     */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (error) {
+        showToast('Gagal menyimpan ke penyimpanan lokal browser.', 'error');
+      }
+    }
+
+    /**
+     * Menghitung total dus fisik pada satu baris: (JMLH_PALET * ISI_PER_PALET) + DUS_ECERAN
+     */
+    function calculateRowTotal(item) {
+      const palet = Number(item.palet) || 0;
+      const isi = Number(item.isiPerPalet) || 0;
+      const eceran = Number(item.dusEceran) || 0;
+      return (palet * isi) + eceran;
+    }
+
+    /**
+     * Mengubah string ukuran seperti "30X30", "60X120", "80X80" menjadi nilai numerik luas
+     * agar pengurutan ukuran selalu akurat dari kecil ke besar
+     */
+    function parseSizeSortValue(sizeStr) {
+      if (!sizeStr) return 999999;
+      const cleaned = String(sizeStr).toUpperCase().replace(/\s+/g, '');
+      const parts = cleaned.split('X').map(Number);
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return parts[0] * parts[1];
+      }
+      const singleNum = parseFloat(cleaned);
+      return isNaN(singleNum) ? 999999 : singleNum;
+    }
+
+    /**
+     * Komparator pengurutan standar:
+     * 1. Merek (sesuai urutan di daftar brands)
+     * 2. Ukuran (kecil ke besar, misal 30X30 -> 40X40 -> 60X60 -> 60X120)
+     * 3. Kode Barang (A-Z)
+     * 4. Lokasi (A-Z)
+     */
+    function sortItemsComparator(a, b) {
+      const brandIdxA = appState.brands.indexOf(a.merek);
+      const brandIdxB = appState.brands.indexOf(b.merek);
+      if (brandIdxA !== brandIdxB) {
+        return (brandIdxA === -1 ? 999 : brandIdxA) - (brandIdxB === -1 ? 999 : brandIdxB);
+      }
+
+      const sizeA = parseSizeSortValue(a.ukuran);
+      const sizeB = parseSizeSortValue(b.ukuran);
+      if (sizeA !== sizeB) {
+        return sizeA - sizeB;
+      }
+
+      const kodeCompare = (a.kode || '').localeCompare(b.kode || '');
+      if (kodeCompare !== 0) return kodeCompare;
+
+      return (a.lokasi || '').localeCompare(b.lokasi || '');
+    }
+
+    /**
+     * Menampilkan notifikasi toast halus di pojok kanan bawah
+     */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass =
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'warning'
+          ? 'bg-amber-600 text-white'
+          : 'bg-slate-900 text-white';
+
+      toast.className = `${bgClass} pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <span>${escapeHtml(message)}</span>
+        <button type="button" class="text-white/70 hover:text-white text-xs font-bold" onclick="this.parentElement.remove()">✕</button>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * Modal konfirmasi kustom sebagai pengganti window.confirm()
+     */
+    let confirmCallback = null;
+    function showConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    /**
+     * Escape HTML untuk mencegah XSS saat merender input pengguna
+     */
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * Navigasi antar tab utama (1. Input Fisik, 2. Rekap Balance, 3. Barang Keluar)
+     */
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      saveState();
+
+      const tabs = ['fisik', 'rekap', 'keluar'];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const panel = document.getElementById(`panel-${t}`);
+        if (t === tabName) {
+          btn.className = 'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white shadow-2xs';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:bg-slate-100';
+          panel.classList.add('hidden');
+        }
+      });
+
+      if (tabName === 'keluar') {
+        populateKeluarItemDropdown();
+      }
+    }
+
+    /**
+     * Manajemen Merek (Filter tab merek + tambah merek baru)
+     */
+    function selectBrandFilter(brand) {
+      appState.selectedBrand = brand;
+      saveState();
+
+      // Sinkronkan pilihan merek pada form input fisik jika memilih merek spesifik
+      if (brand !== 'ALL') {
+        const inputMerek = document.getElementById('input-merek');
+        if (inputMerek) inputMerek.value = brand;
+      }
+
+      renderAll();
+    }
+
+    function openBrandModal() {
+      const modal = document.getElementById('brand-modal');
+      document.getElementById('new-brand-input').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('new-brand-input').focus(), 50);
+    }
+
+    function closeBrandModal() {
+      const modal = document.getElementById('brand-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleAddBrand(e) {
+      e.preventDefault();
+      const raw = document.getElementById('new-brand-input').value.trim().toUpperCase();
+      if (!raw) return;
+
+      if (appState.brands.includes(raw)) {
+        showToast(`Merek "${raw}" sudah ada di daftar.`, 'warning');
+        return;
+      }
+
+      appState.brands.push(raw);
+      appState.selectedBrand = raw;
+      saveState();
+      closeBrandModal();
+      renderAll();
+      showToast(`Merek "${raw}" berhasil ditambahkan!`);
+    }
+
+    /**
+     * Render bar filter merek & dropdown merek di form
+     */
+    function renderBrandControls() {
+      const bar = document.getElementById('brand-filter-bar');
+      const selectMerek = document.getElementById('input-merek');
+      const currentSelectVal = selectMerek.value;
+
+      let buttonsHtml = `
+        <button type="button" onclick="selectBrandFilter('ALL')"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+            appState.selectedBrand === 'ALL'
+              ? 'bg-slate-900 text-white shadow-2xs'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }">
+          SEMUA MEREK (${appState.physicalItems.length})
+        </button>
+      `;
+
+      appState.brands.forEach((brand) => {
+        const count = appState.physicalItems.filter((i) => i.merek === brand).length;
+        const isActive = appState.selectedBrand === brand;
+        buttonsHtml += `
+          <button type="button" onclick="selectBrandFilter('${escapeHtml(brand)}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+              isActive
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }">
+            ${escapeHtml(brand)} (${count})
+          </button>
+        `;
+      });
+
+      bar.innerHTML = buttonsHtml;
+
+      // Isi opsi dropdown merek pada form input
+      selectMerek.innerHTML = appState.brands
+        .map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`)
+        .join('');
+
+      if (appState.selectedBrand !== 'ALL' && appState.brands.includes(appState.selectedBrand)) {
+        selectMerek.value = appState.selectedBrand;
+      } else if (currentSelectVal && appState.brands.includes(currentSelectVal)) {
+        selectMerek.value = currentSelectVal;
+      }
+    }
+
+    /**
+     * Update preview hasil perkalian (JMLH_PALET * ISI_PER_PALET) + DUS_ECERAN
+     */
+    function updateLiveTotalPreview() {
+      const palet = Number(document.getElementById('input-palet').value) || 0;
+      const isi = Number(document.getElementById('input-isi').value) || 0;
+      const eceran = Number(document.getElementById('input-eceran').value) || 0;
+      document.getElementById('preview-total-fisik').textContent = (palet * isi) + eceran;
+    }
+
+    /**
+     * Simpan atau Perbarui baris Hitung Fisik Gudang
+     */
+    function handleSaveFisik(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-fisik-id').value;
+      const merek = document.getElementById('input-merek').value.trim().toUpperCase();
+      const kode = document.getElementById('input-kode').value.trim().toUpperCase();
+      const ukuran = document.getElementById('input-ukuran').value.trim().toUpperCase();
+      const tipe = document.getElementById('input-tipe').value.trim().toUpperCase();
+      const shade = document.getElementById('input-shade').value.trim().toUpperCase();
+      const lokasi = document.getElementById('input-lokasi').value.trim().toUpperCase();
+      const palet = Math.max(0, Number(document.getElementById('input-palet').value) || 0);
+      const isiPerPalet = Math.max(0, Number(document.getElementById('input-isi').value) || 0);
+      const dusEceran = Math.max(0, Number(document.getElementById('input-eceran').value) || 0);
+
+      if (!merek || !kode || !ukuran || !tipe || !shade || !lokasi) {
+        showToast('Harap lengkapi semua kolom bertanda *', 'error');
+        return;
+      }
+
+      const key = `${kode}__${shade}`;
+      if (appState.computerStocks[key] === undefined) {
+        appState.computerStocks[key] = 0;
+      }
+
+      if (editId) {
+        const idx = appState.physicalItems.findIndex((item) => item.id === editId);
+        if (idx !== -1) {
+          appState.physicalItems[idx] = {
+            ...appState.physicalItems[idx],
+            merek,
+            kode,
+            ukuran,
+            tipe,
+            shade,
+            lokasi,
+            palet,
+            isiPerPalet,
+            dusEceran
+          };
+          showToast(`Data fisik ${kode} di lokasi ${lokasi} berhasil diperbarui.`);
+        }
+      } else {
+        appState.physicalItems.push({
+          id: 'item-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+          merek,
+          kode,
+          ukuran,
+          tipe,
+          shade,
+          lokasi,
+          palet,
+          isiPerPalet,
+          dusEceran
+        });
+        showToast(`Data fisik ${kode} (${lokasi}) berhasil ditambahkan.`);
+      }
+
+      saveState();
+      resetFisikForm();
+      renderAll();
+    }
+
+    /**
+     * Isi form input untuk mengedit baris hitung fisik yang sudah ada
+     */
+    function editFisikItem(id) {
+      const item = appState.physicalItems.find((i) => i.id === id);
+      if (!item) return;
+
+      document.getElementById('edit-fisik-id').value = item.id;
+      document.getElementById('input-merek').value = item.merek;
+      document.getElementById('input-kode').value = item.kode;
+      document.getElementById('input-ukuran').value = item.ukuran;
+      document.getElementById('input-tipe').value = item.tipe;
+      document.getElementById('input-shade').value = item.shade;
+      document.getElementById('input-lokasi').value = item.lokasi;
+      document.getElementById('input-palet').value = item.palet;
+      document.getElementById('input-isi').value = item.isiPerPalet;
+      document.getElementById('input-eceran').value = item.dusEceran;
+
+      updateLiveTotalPreview();
+      document.getElementById('form-fisik-title').textContent = `Edit Data Fisik: ${item.kode} (${item.lokasi})`;
+      document.getElementById('btn-submit-fisik').innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+        Simpan Perubahan
+      `;
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Reset form input hitung fisik ke keadaan awal
+     */
+    function resetFisikForm() {
+      document.getElementById('edit-fisik-id').value = '';
+      document.getElementById('input-kode').value = '';
+      document.getElementById('input-ukuran').value = '';
+      document.getElementById('input-tipe').value = '';
+      document.getElementById('input-shade').value = '';
+      document.getElementById('input-lokasi').value = '';
+      document.getElementById('input-palet').value = 1;
+      document.getElementById('input-isi').value = 40;
+      document.getElementById('input-eceran').value = 0;
+
+      if (appState.selectedBrand !== 'ALL') {
+        document.getElementById('input-merek').value = appState.selectedBrand;
+      }
+
+      updateLiveTotalPreview();
+      document.getElementById('form-fisik-title').textContent = 'Tambah Catatan Hitung Fisik Gudang';
+      document.getElementById('btn-submit-fisik').innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+        Simpan Data Fisik
+      `;
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+    }
+
+    /**
+     * Hapus satu baris data fisik dengan konfirmasi modal
+     */
+    function deleteFisikItem(id) {
+      const item = appState.physicalItems.find((i) => i.id === id);
+      if (!item) return;
+
+      showConfirmModal(
+        'Hapus Baris Hitung Fisik?',
+        `Data ${item.kode} (${item.tipe}) di lokasi ${item.lokasi} akan dihapus dari daftar.`,
+        () => {
+          appState.physicalItems = appState.physicalItems.filter((i) => i.id !== id);
+          saveState();
+          renderAll();
+          showToast('Baris data fisik berhasil dihapus.');
+        }
+      );
+    }
+
+    /**
+     * Mengisi filter dropdown ukuran secara otomatis berdasarkan data yang ada
+     */
+    function updateSizeFilterOptions() {
+      const select = document.getElementById('filter-size-fisik');
+      const currentVal = select.value;
+
+      const brandFiltered =
+        appState.selectedBrand === 'ALL'
+          ? appState.physicalItems
+          : appState.physicalItems.filter((i) => i.merek === appState.selectedBrand);
+
+      const uniqueSizes = [...new Set(brandFiltered.map((i) => i.ukuran))].sort(
+        (a, b) => parseSizeSortValue(a) - parseSizeSortValue(b)
+      );
+
+      select.innerHTML =
+        `<option value="ALL">Semua Ukuran (${uniqueSizes.length})</option>` +
+        uniqueSizes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+      if (uniqueSizes.includes(currentVal)) {
+        select.value = currentVal;
+      } else {
+        select.value = 'ALL';
+      }
+    }
+
+    /**
+     * Render Tabel Tab 1: Hitung Fisik Gudang
+     */
+    function renderFisikTable() {
+      const tbody = document.getElementById('tbody-fisik');
+      const searchQuery = document.getElementById('search-fisik').value.trim().toLowerCase();
+      const sizeFilter = document.getElementById('filter-size-fisik').value;
+
+      let filtered = [...appState.physicalItems];
+
+      if (appState.selectedBrand !== 'ALL') {
+        filtered = filtered.filter((i) => i.merek === appState.selectedBrand);
+      }
+
+      if (sizeFilter !== 'ALL') {
+        filtered = filtered.filter((i) => i.ukuran === sizeFilter);
+      }
+
+      if (searchQuery) {
+        filtered = filtered.filter(
+          (i) =>
+            i.kode.toLowerCase().includes(searchQuery) ||
+            i.tipe.toLowerCase().includes(searchQuery) ||
+            i.shade.toLowerCase().includes(searchQuery) ||
+            i.lokasi.toLowerCase().includes(searchQuery) ||
+            i.merek.toLowerCase().includes(searchQuery)
+        );
+      }
+
+      filtered.sort(sortItemsComparator);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="11" class="py-10 px-4 text-center text-slate-500">
+              <p class="font-medium text-slate-700">Tidak ada data hitung fisik yang cocok.</p>
+              <p class="text-xs mt-1">Silakan tambahkan data baru lewat form di atas atau ubah filter pencarian.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((item) => {
+          const totalFisik = calculateRowTotal(item);
+          const isMixedOrLoose = Number(item.palet) === 0 && Number(item.dusEceran) > 0;
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(item.kode)}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
+                  item.merek === 'INDOGRESS'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                    : item.merek === 'SANDIMAS'
+                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                }">
+                  ${escapeHtml(item.merek)}
+                </span>
+              </td>
+              <td class="py-3 px-4 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(item.ukuran)}</td>
+              <td class="py-3 px-4 text-slate-800">${escapeHtml(item.tipe)}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-700">
+                  ${escapeHtml(item.shade)}
+                </span>
+              </td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  ${escapeHtml(item.lokasi)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right font-medium text-slate-700">${item.palet}</td>
+              <td class="py-3 px-4 text-right text-slate-500">${item.isiPerPalet}</td>
+              <td class="py-3 px-4 text-right font-medium ${isMixedOrLoose ? 'text-amber-700 font-semibold' : 'text-slate-700'}">
+                ${item.dusEceran}
+              </td>
+              <td class="py-3 px-4 text-right font-bold text-indigo-900 bg-indigo-50/40 whitespace-nowrap">
+                ${totalFisik} Dus
+              </td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" onclick="editFisikItem('${item.id}')" title="Edit Baris" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
+                  <button type="button" onclick="deleteFisikItem('${item.id}')" title="Hapus Baris" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    /**
+     * Mengelompokkan data fisik per KODE BARANG + SHADE untuk Tab Rekap Balance
+     */
+    function buildAggregatedRekap() {
+      const map = new Map();
+
+      appState.physicalItems.forEach((item) => {
+        const key = `${item.kode}__${item.shade}`;
+        const rowQty = calculateRowTotal(item);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            merek: item.merek,
+            kode: item.kode,
+            ukuran: item.ukuran,
+            tipe: item.tipe,
+            shade: item.shade,
+            stokFisik: 0,
+            locations: [] // { lokasi, qty }
+          });
+        }
+
+        const entry = map.get(key);
+        entry.stokFisik += rowQty;
+        entry.locations.push({
+          lokasi: item.lokasi,
+          qty: rowQty
+        });
+      });
+
+      const list = Array.from(map.values()).map((entry) => {
+        const stokKomputer = Number(appState.computerStocks[entry.key] ?? 0);
+        const selisih = entry.stokFisik - stokKomputer;
+        const status = selisih === 0 ? 'BALANCE' : 'SELISIH';
+
+        // Gabungkan titik lokasi unik atau tampilkan rincian dus per titik
+        const uniqueLocations = [...new Set(entry.locations.map((l) => l.lokasi))];
+
+        return {
+          ...entry,
+          stokKomputer,
+          selisih,
+          status,
+          jmlTitikLokasi: uniqueLocations.length
+        };
+      });
+
+      list.sort(sortItemsComparator);
+      return list;
+    }
+
+    /**
+     * Update angka STOK_KOMPUTER langsung dari input di tabel Rekap Balance
+     */
+    function updateComputerStock(key, rawValue) {
+      const val = Math.max(0, Number(rawValue) || 0);
+      appState.computerStocks[key] = val;
+      saveState();
+      renderRekapTable();
+      updateSummaryStats();
+    }
+
+    /**
+     * Render Tabel Tab 2: Rekap Balance & Daftar Lokasi
+     */
+    function renderRekapTable() {
+      const tbody = document.getElementById('tbody-rekap');
+      const searchQuery = document.getElementById('search-rekap').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('filter-status-rekap').value;
+
+      let rekapList = buildAggregatedRekap();
+
+      if (appState.selectedBrand !== 'ALL') {
+        rekapList = rekapList.filter((r) => r.merek === appState.selectedBrand);
+      }
+
+      if (statusFilter !== 'ALL') {
+        rekapList = rekapList.filter((r) => r.status === statusFilter);
+      }
+
+      if (searchQuery) {
+        rekapList = rekapList.filter((r) => {
+          const locText = r.locations.map((l) => l.lokasi.toLowerCase()).join(' ');
+          return (
+            r.kode.toLowerCase().includes(searchQuery) ||
+            r.tipe.toLowerCase().includes(searchQuery) ||
+            r.shade.toLowerCase().includes(searchQuery) ||
+            r.merek.toLowerCase().includes(searchQuery) ||
+            locText.includes(searchQuery)
+          );
+        });
+      }
+
+      if (rekapList.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-10 px-4 text-center text-slate-500">
+              <p class="font-medium text-slate-700">Tidak ada data rekap yang sesuai dengan filter.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rekapList
+        .map((row) => {
+          const selisihFormatted = row.selisih > 0 ? `+${row.selisih}` : `${row.selisih}`;
+          const locationBadges = row.locations
+            .map(
+              (l) => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono bg-slate-100 text-slate-800 border border-slate-200">
+                <span class="font-bold text-amber-800">${escapeHtml(l.lokasi)}</span>
+                <span class="text-slate-500">(${l.qty} dus)</span>
+              </span>
+            `
+            )
+            .join(' ');
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(row.kode)}</td>
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <div class="text-xs font-bold text-indigo-700">${escapeHtml(row.merek)}</div>
+                <div class="text-xs font-semibold text-slate-600">${escapeHtml(row.ukuran)}</div>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-900">${escapeHtml(row.tipe)}</div>
+                <span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-slate-100 text-slate-600">
+                  Shade: ${escapeHtml(row.shade)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-right font-bold text-indigo-900 bg-indigo-50/40 whitespace-nowrap">
+                ${row.stokFisik} Dus
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <input
+                  type="number"
+                  min="0"
+                  value="${row.stokKomputer}"
+                  onchange="updateComputerStock('${escapeHtml(row.key)}', this.value)"
+                  class="w-24 text-right px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </td>
+              <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap ${
+                row.selisih === 0
+                  ? 'text-emerald-600'
+                  : row.selisih > 0
+                  ? 'text-blue-600'
+                  : 'text-rose-600'
+              }">
+                ${selisihFormatted}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${
+                  row.status === 'BALANCE'
+                    ? `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                        ● BALANCE
+                      </span>`
+                    : `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                        ▲ SELISIH
+                      </span>`
+                }
+              </td>
+              <td class="py-3.5 px-4 text-center font-bold text-slate-700">
+                ${row.jmlTitikLokasi}
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="flex flex-wrap gap-1.5">
+                  ${locationBadges}
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    /**
+     * Mengisi dropdown barang & titik lokasi yang masih memiliki stok untuk form Barang Keluar
+     */
+    function populateKeluarItemDropdown() {
+      const select = document.getElementById('keluar-item-select');
+      const availableItems = [...appState.physicalItems]
+        .filter((i) => {
+          const brandMatch = appState.selectedBrand === 'ALL' || i.merek === appState.selectedBrand;
+          return brandMatch && calculateRowTotal(i) > 0;
+        })
+        .sort(sortItemsComparator);
+
+      if (availableItems.length === 0) {
+        select.innerHTML = `<option value="">-- Tidak ada stok tersedia --</option>`;
+        updateKeluarMaxHint();
+        return;
+      }
+
+      select.innerHTML =
+        `<option value="">-- Pilih Kode Barang & Titik Lokasi --</option>` +
+        availableItems
+          .map((item) => {
+            const qty = calculateRowTotal(item);
+            return `<option value="${escapeHtml(item.id)}">[${escapeHtml(item.merek)}] ${escapeHtml(item.kode)} - ${escapeHtml(item.tipe)} (Shade ${escapeHtml(item.shade)}) | Lokasi: ${escapeHtml(item.lokasi)} (Sisa: ${qty} Dus)</option>`;
+          })
+          .join('');
+
+      updateKeluarMaxHint();
+    }
+
+    function updateKeluarMaxHint() {
+      const itemId = document.getElementById('keluar-item-select').value;
+      const hint = document.getElementById('keluar-stock-hint');
+      const qtyInput = document.getElementById('keluar-qty');
+
+      if (!itemId) {
+        hint.textContent = 'Pilih barang & lokasi terlebih dahulu';
+        qtyInput.removeAttribute('max');
+        return;
+      }
+
+      const item = appState.physicalItems.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const available = calculateRowTotal(item);
+      hint.innerHTML = `Stok tersedia di <span class="font-bold text-slate-700">${escapeHtml(item.lokasi)}</span>: <span class="font-bold text-indigo-700">${available} Dus</span>`;
+      qtyInput.max = available;
+    }
+
+    /**
+     * Memproses transaksi Barang Keluar / Nota Penjualan dan otomatis mengurangi stok fisik di lokasi terkait
+     */
+    function handleSaveKeluar(e) {
+      e.preventDefault();
+      const noNota = document.getElementById('keluar-nota').value.trim().toUpperCase();
+      const tanggal = document.getElementById('keluar-tanggal').value;
+      const itemId = document.getElementById('keluar-item-select').value;
+      const qtyKeluar = Number(document.getElementById('keluar-qty').value) || 0;
+      const keterangan = document.getElementById('keluar-ket').value.trim();
+
+      if (!noNota || !tanggal || !itemId || qtyKeluar <= 0) {
+        showToast('Harap lengkapi nomor nota, tanggal, barang/lokasi, dan jumlah dus keluar.', 'error');
+        return;
+      }
+
+      const itemIdx = appState.physicalItems.findIndex((i) => i.id === itemId);
+      if (itemIdx === -1) {
+        showToast('Data lokasi barang tidak ditemukan.', 'error');
+        return;
+      }
+
+      const item = appState.physicalItems[itemIdx];
+      const currentTotal = calculateRowTotal(item);
+
+      if (qtyKeluar > currentTotal) {
+        showToast(`Jumlah keluar (${qtyKeluar} dus) melebihi stok di lokasi ${item.lokasi} (${currentTotal} dus).`, 'error');
+        return;
+      }
+
+      // Hitung sisa dus setelah dipotong barang keluar, lalu konversi ulang ke palet & dus eceran
+      const newTotal = currentTotal - qtyKeluar;
+      const isi = Number(item.isiPerPalet) || 0;
+      if (isi > 0 && Number(item.palet) > 0) {
+        item.palet = Math.floor(newTotal / isi);
+        item.dusEceran = newTotal % isi;
+      } else {
+        item.palet = 0;
+        item.dusEceran = newTotal;
+      }
+
+      // Catat riwayat transaksi barang keluar
+      appState.outgoingHistory.unshift({
+        id: 'out-' + Date.now(),
+        tanggal,
+        noNota,
+        itemId: item.id,
+        merek: item.merek,
+        kode: item.kode,
+        tipe: item.tipe,
+        shade: item.shade,
+        lokasi: item.lokasi,
+        qty: qtyKeluar,
+        keterangan: keterangan || '-'
+      });
+
+      saveState();
+
+      // Reset form barang keluar
+      document.getElementById('keluar-nota').value = '';
+      document.getElementById('keluar-qty').value = '';
+      document.getElementById('keluar-ket').value = '';
+
+      renderAll();
+      populateKeluarItemDropdown();
+      showToast(`Nota ${noNota}: ${qtyKeluar} dus ${item.kode} dipotong dari lokasi ${item.lokasi}.`);
+    }
+
+    /**
+     * Membatalkan transaksi barang keluar dan mengembalikan stok ke lokasi asal
+     */
+    function revertOutgoingTransaction(outId) {
+      const tx = appState.outgoingHistory.find((o) => o.id === outId);
+      if (!tx) return;
+
+      showConfirmModal(
+        'Batalkan Transaksi Barang Keluar?',
+        `Nota ${tx.noNota} (${tx.qty} dus ${tx.kode}) akan dihapus dan stok dikembalikan ke lokasi ${tx.lokasi}.`,
+        () => {
+          const item = appState.physicalItems.find((i) => i.id === tx.itemId);
+          if (item) {
+            const restoredTotal = calculateRowTotal(item) + Number(tx.qty);
+            const isi = Number(item.isiPerPalet) || 0;
+            if (isi > 0 && Number(item.palet) > 0) {
+              item.palet = Math.floor(restoredTotal / isi);
+              item.dusEceran = restoredTotal % isi;
+            } else {
+              item.dusEceran = (Number(item.dusEceran) || 0) + Number(tx.qty);
+            }
+          }
+
+          appState.outgoingHistory = appState.outgoingHistory.filter((o) => o.id !== outId);
+          saveState();
+          renderAll();
+          populateKeluarItemDropdown();
+          showToast(`Transaksi ${tx.noNota} dibatalkan dan stok dikembalikan.`);
+        }
+      );
+    }
+
+    /**
+     * Render Tabel Tab 3: Riwayat Barang Keluar
+     */
+    function renderKeluarTable() {
+      const tbody = document.getElementById('tbody-keluar');
+      const query = document.getElementById('search-keluar').value.trim().toLowerCase();
+
+      let list = [...appState.outgoingHistory];
+      if (appState.selectedBrand !== 'ALL') {
+        list = list.filter((o) => o.merek === appState.selectedBrand);
+      }
+
+      if (query) {
+        list = list.filter(
+          (o) =>
+            o.noNota.toLowerCase().includes(query) ||
+            o.kode.toLowerCase().includes(query) ||
+            o.tipe.toLowerCase().includes(query) ||
+            o.lokasi.toLowerCase().includes(query) ||
+            (o.keterangan || '').toLowerCase().includes(query)
+        );
+      }
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 px-4 text-center text-slate-500">
+              <p class="font-medium text-slate-700">Belum ada riwayat barang keluar / nota penjualan.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = list
+        .map(
+          (o) => `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 whitespace-nowrap text-slate-600 font-medium">${escapeHtml(o.tanggal)}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-bold text-slate-900">${escapeHtml(o.noNota)}</td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-900">${escapeHtml(o.kode)} — ${escapeHtml(o.tipe)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(o.merek)} • Shade ${escapeHtml(o.shade)}</div>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                ${escapeHtml(o.lokasi)}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap">
+              -${o.qty} Dus
+            </td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(o.keterangan)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <button type="button" onclick="revertOutgoingTransaction('${o.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
+                Batalkan
+              </button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    /**
+     * Memperbarui kartu statistik ringkasan di bagian atas
+     */
+    function updateSummaryStats() {
+      const filteredFisik =
+        appState.selectedBrand === 'ALL'
+          ? appState.physicalItems
+          : appState.physicalItems.filter((i) => i.merek === appState.selectedBrand);
+
+      const totalDus = filteredFisik.reduce((sum, item) => sum + calculateRowTotal(item), 0);
+      const totalLokasiRows = filteredFisik.length;
+
+      let rekapList = buildAggregatedRekap();
+      if (appState.selectedBrand !== 'ALL') {
+        rekapList = rekapList.filter((r) => r.merek === appState.selectedBrand);
+      }
+
+      const totalSku = rekapList.length;
+      const selisihCount = rekapList.filter((r) => r.status === 'SELISIH').length;
+      const balanceCount = rekapList.filter((r) => r.status === 'BALANCE').length;
+
+      document.getElementById('stat-total-dus').textContent = totalDus.toLocaleString('id-ID');
+      document.getElementById('stat-brand-label').textContent =
+        appState.selectedBrand === 'ALL' ? 'Semua Merek' : `Merek: ${appState.selectedBrand}`;
+      document.getElementById('stat-total-sku').textContent = totalSku;
+      document.getElementById('stat-total-lokasi').textContent = totalLokasiRows;
+      document.getElementById('stat-total-selisih').textContent = selisihCount;
+      document.getElementById('stat-balance-info').textContent = `${balanceCount} Item Balance`;
+    }
+
+    /**
+     * Export laporan Rekap Balance & Rincian Hitung Fisik ke file CSV (bisa langsung dibuka di semua versi Excel tanpa error rumus)
+     */
+    function exportToCSV() {
+      try {
+        const rekapList = buildAggregatedRekap();
+        const filteredRekap =
+          appState.selectedBrand === 'ALL'
+            ? rekapList
+            : rekapList.filter((r) => r.merek === appState.selectedBrand);
+
+        const lines = [];
+        // Bagian 1: Rekap Balance & Lokasi
+        lines.push('=== REKAP BALANCE & DAFTAR LOKASI GUDANG ===');
+        lines.push(
+          [
+            'KODE BARANG',
+            'MEREK',
+            'UKURAN',
+            'NAMA_TIPE',
+            'SHADE',
+            'STOK_FISIK',
+            'STOK_KOMPUTER',
+            'SELISIH',
+            'STATUS',
+            'JML_TITIK_LOKASI',
+            'DAFTAR_LOKASI_RINCI'
+          ].join(';')
+        );
+
+        filteredRekap.forEach((r) => {
+          const lokasiGabung = r.locations.map((l) => `${l.lokasi} (${l.qty} dus)`).join(', ');
+          lines.push(
+            [
+              `"${r.kode}"`,
+              `"${r.merek}"`,
+              `"${r.ukuran}"`,
+              `"${r.tipe}"`,
+              `"${r.shade}"`,
+              r.stokFisik,
+              r.stokKomputer,
+              r.selisih,
+              `"${r.status}"`,
+              r.jmlTitikLokasi,
+              `"${lokasiGabung}"`
+            ].join(';')
+          );
+        });
+
+        lines.push('');
+        // Bagian 2: Rincian Hitung Fisik Per Lokasi
+        lines.push('=== RINCIAN HITUNG FISIK PER LOKASI ===');
+        lines.push(
+          [
+            'KODE BARANG',
+            'MEREK',
+            'UKURAN',
+            'NAMA_TIPE',
+            'SHADE',
+            'LOKASI',
+            'JMLH_PALET',
+            'ISI_PER_PALET',
+            'DUS_ECERAN',
+            'TOTAL_FISIK'
+          ].join(';')
+        );
+
+        const sortedFisik = [...appState.physicalItems]
+          .filter((i) => appState.selectedBrand === 'ALL' || i.merek === appState.selectedBrand)
+          .sort(sortItemsComparator);
+
+        sortedFisik.forEach((item) => {
+          lines.push(
+            [
+              `"${item.kode}"`,
+              `"${item.merek}"`,
+              `"${item.ukuran}"`,
+              `"${item.tipe}"`,
+              `"${item.shade}"`,
+              `"${item.lokasi}"`,
+              item.palet,
+              item.isiPerPalet,
+              item.dusEceran,
+              calculateRowTotal(item)
+            ].join(';')
+          );
+        });
+
+        // Tambahkan BOM UTF-8 agar karakter terbaca rapi di Excel Windows
+        const csvContent = '\uFEFF' + lines.join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        const dateTag = new Date().toISOString().split('T')[0];
+        const brandTag = appState.selectedBrand === 'ALL' ? 'SEMUA_MEREK' : appState.selectedBrand;
+        link.href = url;
+        link.setAttribute('download', `REKAP_STOK_GUDANG_${brandTag}_${dateTag}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('File CSV berhasil diunduh! Siap dibuka langsung di Excel.');
+      } catch (err) {
+        showToast('Terjadi kendala saat membuat file export.', 'error');
+      }
+    }
+
+    /**
+     * Reset seluruh data ke data contoh awal
+     */
+    function confirmResetData() {
+      showConfirmModal(
+        'Reset ke Data Contoh Awal?',
+        'Semua perubahan dan catatan baru Anda akan diganti kembali dengan data contoh awal INDOGRESS & SANDIMAS.',
+        () => {
+          appState = getDefaultSampleData();
+          saveState();
+          resetFisikForm();
+          renderAll();
+          populateKeluarItemDropdown();
+          showToast('Data berhasil dikembalikan ke contoh awal.');
+        }
+      );
+    }
+
+    /**
+     * Render seluruh komponen antarmuka
+     */
+    function renderAll() {
+      renderBrandControls();
+      updateSizeFilterOptions();
+      updateSummaryStats();
+      renderFisikTable();
+      renderRekapTable();
+      renderKeluarTable();
+    }
+
+    // Inisialisasi saat halaman selesai dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      // Set default tanggal hari ini di form barang keluar
+      const dateInput = document.getElementById('keluar-tanggal');
+      if (dateInput) {
+        dateInput.value = new Date().toISOString().split('T')[0];
+      }
+      updateLiveTotalPreview();
+      switchTab(appState.activeTab || 'fisik');
+      renderAll();
+    });
+  </script>
+  <script>
+  window.GUDANG_SHEET_URL = "https://script.google.com/macros/s/AKfycbx1k6I59xl25qAOeubsKQwiXz5nKWv7bLDT1yDnEYTA8EpFHXM3kX-7Lsb51sia6ro1Ww/exec";
+
+  window.kirimHitungFisikKeSheets = async function(dataObj) {
+    const res = await fetch(window.GUDANG_SHEET_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(Object.assign({ action: "add_hitung_fisik" }, dataObj))
+    });
+    return await res.json();
+  };
+
+  window.ambilHitungFisikDariSheets = async function() {
+    const res = await fetch(window.GUDANG_SHEET_URL, { method: "GET" });
+    return await res.json();
+  };
+  </script>
+  <script>
+  document.addEventListener("submit", async function(e) {
+    const form = e.target;
+    if (!form || !window.kirimHitungFisikKeSheets) return;
+
+    const getVal = (selectors) => {
+      for (const sel of selectors) {
+        const el = form.querySelector(sel);
+        if (el && String(el.value || "").trim() !== "") return String(el.value).trim();
+      }
+      return "";
+    };
+
+    const merek = getVal(['[name="merek"]', '#merek', '#input-merek', 'select']);
+    const kode = getVal(['[name="kode"]', '#kode', '#input-kode', 'input[placeholder*="IND"]']);
+    const tipe = getVal(['[name="nama_tipe"]', '#tipe', '#input-tipe', 'input[placeholder*="NERO"]']);
+    const shade = getVal(['[name="shade"]', '#shade', '#input-shade', 'input[placeholder*="A1"]']);
+    const lokasi = getVal(['[name="lokasi"]', '#lokasi', '#input-lokasi', 'input[placeholder*="A-01"]']);
+
+    // Jika form ini memang form Hitung Fisik
+    if (kode || tipe || lokasi) {
+      const palet = Number(getVal(['[name="jmlh_palet"]', '#palet', '#input-palet']) || 0);
+      const isi = Number(getVal(['[name="isi_per_palet"]', '#isi', '#input-isi']) || 0);
+      const eceran = Number(getVal(['[name="dus_eceran"]', '#eceran', '#input-eceran']) || 0);
+
+      try {
+        const hasil = await window.kirimHitungFisikKeSheets({
+          merek: merek || "INDOGRESS",
+          kode: kode,
+          nama_tipe: tipe,
+          shade: shade,
+          lokasi: lokasi,
+          jmlh_palet: palet,
+          isi_per_palet: isi,
+          dus_eceran: eceran
+        });
+        console.log("Respon Sheets:", hasil);
+      } catch (err) {
+        console.error("Gagal kirim ke Sheets:", err);
+      }
+    }
+  });
+  </script>
+</body>
+</html>
